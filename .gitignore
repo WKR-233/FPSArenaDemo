@@ -1,0 +1,40 @@
+# Unreal generated folders
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+.localappdata/
+
+# Build and IDE output
+*.sln
+*.opensdf
+*.sdf
+*.suo
+*.VC.db
+*.VC.opendb
+*.pdb
+*.obj
+*.log
+
+# Packaged output
+Android_ASTC/
+Build/Android/
+Build/Android_ASTC/
+Dist/
+Packages/
+*.apk
+*.aab
+*.obb
+
+# Accidental nested project copy created during path/workspace moves
+/FPSArenaDemo/
+
+# Keep source assets and config
+!Content/
+!Config/
+!Source/
+!Tools/
+!Docs/
+!README.md
+!FPSArenaDemo.uproject
