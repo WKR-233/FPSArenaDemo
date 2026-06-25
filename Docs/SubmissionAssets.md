@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | Android APK | `D:\FPSArenaDemo\Android_ASTC\FPSArenaDemo-arm64.apk` | 约 153 MB |
 | 演示视频 | `D:\咩播\视频演示.mp4` | 约 348 MB |
+| 网盘提交压缩包 | `D:\FPSArenaDemo\Submission\FPSArenaDemo-SubmissionAssets-v1.0.zip` | 约 492 MB |
 
 ## 推荐命名
 
@@ -15,6 +16,7 @@
 
 - `FPSArenaDemo-Android-arm64-v1.0.apk`
 - `FPSArenaDemo-DemoVideo-v1.0.mp4`
+- `FPSArenaDemo-SubmissionAssets-v1.0.zip`
 
 ## 推荐上传方式
 
@@ -31,6 +33,11 @@
 - GitHub 仓库链接
 - Android APK 下载链接
 - 演示视频链接
+
+当前网盘分享：
+
+- 链接：https://pan.quark.cn/s/711aa5d5a765?pwd=F1rn
+- 提取码：`F1rn`
 
 ## 最终提交建议
 

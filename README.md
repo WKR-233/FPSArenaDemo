@@ -144,9 +144,9 @@ PIE 推荐设置：
 
 由于 APK 和视频体积较大，不建议直接提交到 Git 仓库。建议上传到 GitHub Release、网盘或学校提交平台，然后将下面链接替换为正式链接：
 
-- GitHub 仓库：待填写
-- Android APK 下载链接：待填写
-- 演示视频链接：待填写
+- GitHub 仓库：https://github.com/WKR-233/FPSArenaDemo
+- Android APK 与演示视频下载链接：https://pan.quark.cn/s/711aa5d5a765?pwd=F1rn
+- 提取码：`F1rn`
 
 ## 仍可继续优化
 

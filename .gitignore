@@ -23,6 +23,7 @@ Build/Android/
 Build/Android_ASTC/
 Dist/
 Packages/
+Submission/
 *.apk
 *.aab
 *.obb
