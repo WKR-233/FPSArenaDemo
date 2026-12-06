@@ -3,9 +3,6 @@ setlocal
 
 cd /d "%~dp0"
 
-powershell -ExecutionPolicy Bypass -File ".\Tools\CopyFirstPersonTemplate.ps1"
-if errorlevel 1 goto :error
-
 powershell -ExecutionPolicy Bypass -File ".\Tools\BuildEditor.ps1"
 if errorlevel 1 goto :error
 

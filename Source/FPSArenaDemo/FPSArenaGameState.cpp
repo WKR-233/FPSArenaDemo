@@ -22,6 +22,17 @@ void AFPSArenaGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
 	DOREPLIFETIME(AFPSArenaGameState, bMatchStarted);
 	DOREPLIFETIME(AFPSArenaGameState, bMatchEnded);
 	DOREPLIFETIME(AFPSArenaGameState, WinnerName);
+	DOREPLIFETIME(AFPSArenaGameState, RoundId);
+}
+
+void AFPSArenaGameState::ResetRound()
+{
+	++RoundId;
+	WaveNumber = TeamKills = 0;
+	WinnerName.Reset();
+	bMatchEnded = false;
+	bMatchStarted = true;
+	ForceNetUpdate();
 }
 
 void AFPSArenaGameState::SetMatchTargets(int32 InTargetScore, int32 InTargetTeamKills)

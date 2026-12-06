@@ -17,6 +17,8 @@ public:
 	void SetMatchTargets(int32 InTargetScore, int32 InTargetTeamKills);
 	void SetWaveNumber(int32 InWaveNumber);
 	void SetMatchStarted();
+	void ResetRound();
+	int32 GetRoundId() const { return RoundId; }
 	void AddTeamKill();
 	void EndMatch(const FString& InWinnerName);
 
@@ -49,6 +51,9 @@ protected:
 	void BP_OnMatchEnded();
 
 private:
+	UPROPERTY(Replicated)
+	int32 RoundId = 1;
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "FPS Arena|Match", meta = (AllowPrivateAccess = "true"))
 	int32 TargetScore;
 

@@ -1,5 +1,5 @@
 param(
-	[string]$UnrealRoot = "E:\offic\UE_5.3",
+	[string]$UnrealRoot = "E:\offic\UE_5.6",
 	[string]$ProjectRoot = (Resolve-Path "$PSScriptRoot\..").Path
 )
 

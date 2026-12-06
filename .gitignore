@@ -16,6 +16,11 @@ Saved/
 *.pdb
 *.obj
 *.log
+__pycache__/
+*.pyc
+*.tmp
+*.bak
+*.uatlog
 
 # Packaged output
 Android_ASTC/
@@ -39,3 +44,5 @@ Submission/
 !Docs/
 !README.md
 !FPSArenaDemo.uproject
+
+/ThirdPartyAssets_Raw/

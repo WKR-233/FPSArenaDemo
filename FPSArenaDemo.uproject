@@ -1,6 +1,6 @@
 {
 	"FileVersion": 3,
-	"EngineAssociation": "5.3",
+	"EngineAssociation": "5.6",
 	"Category": "Games",
 	"Description": "First Person multiplayer arena demo with tactical AI.",
 	"Modules": [
@@ -16,6 +16,8 @@
 		}
 	],
 	"Plugins": [
+        { "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] },
+        { "Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": ["Editor"] },
 		{
 			"Name": "EnhancedInput",
 			"Enabled": true

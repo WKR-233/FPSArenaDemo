@@ -1,13 +1,13 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ArenaRobotVisual.h"
 #include "EnemySquadManager.h"
 #include "GameFramework/Character.h"
 #include "EnemyCharacter.generated.h"
 
-class UStaticMeshComponent;
+class UMaterialInterface;
 class UTextRenderComponent;
-class UMaterialInstanceDynamic;
 
 UCLASS()
 class FPSARENADEMO_API AEnemyCharacter : public ACharacter
@@ -39,6 +39,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "FPS Arena|Enemy")
 	FString GetTacticLabel() const;
+
+	FText GetHealthCaption() const;
+	FVector GetHealthCaptionLocation() const;
 
 	UFUNCTION(BlueprintPure, Category = "FPS Arena|Enemy")
 	EEnemyTacticAction GetCurrentTactic() const { return CurrentTactic; }
@@ -73,32 +76,16 @@ protected:
 	void FaceHealthTextToLocalCamera();
 	void StartHitFlash();
 	void UpdateHitFlash();
-	void ApplyMeshColor(const FLinearColor& Color);
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastStrike();
 
 private:
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "FPS Arena|Enemy", meta = (AllowPrivateAccess = "true"))
-	TObjectPtr<UStaticMeshComponent> DebugBodyMesh;
+	UPROPERTY() FArenaRobotVisual Visual;
+	UPROPERTY() TObjectPtr<UMaterialInterface> FlashMaterial;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "FPS Arena|Enemy", meta = (AllowPrivateAccess = "true"))
-	TObjectPtr<UStaticMeshComponent> HeadMesh;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "FPS Arena|Enemy", meta = (AllowPrivateAccess = "true"))
-	TObjectPtr<UStaticMeshComponent> LeftArmMesh;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "FPS Arena|Enemy", meta = (AllowPrivateAccess = "true"))
-	TObjectPtr<UStaticMeshComponent> RightArmMesh;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "FPS Arena|Enemy", meta = (AllowPrivateAccess = "true"))
-	TObjectPtr<UStaticMeshComponent> LeftLegMesh;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "FPS Arena|Enemy", meta = (AllowPrivateAccess = "true"))
-	TObjectPtr<UStaticMeshComponent> RightLegMesh;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "FPS Arena|Enemy", meta = (AllowPrivateAccess = "true"))
+	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UTextRenderComponent> HealthText;
 
-	UPROPERTY()
-	TObjectPtr<UMaterialInstanceDynamic> EnemyMaterial;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "FPS Arena|Enemy", meta = (AllowPrivateAccess = "true"))
 	float MaxHealth;

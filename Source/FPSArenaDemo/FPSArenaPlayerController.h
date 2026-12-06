@@ -19,10 +19,19 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerStartArenaMatch();
 
+	UFUNCTION(Server, Reliable)
+	void ServerRestartArenaMatch(int32 ExpectedRound);
+	void ActivateMenuChoice(int32 ChoiceIndex);
+	void TogglePauseMenu();
+
 private:
+	void SetMenuInput(bool bOpen);
+	void ReleasePointer();
+	void CapturePointer();
+	int32 ObservedRound = 0;
+	bool bHandledVictory = false;
 	void SyncMenuWithMatchState();
 	void ShowStartupMainMenu();
-	void TogglePauseMenu();
 	void ShowMainMenu(bool bPauseGame);
 	void HideMenus();
 	void HandleMenuChoice(int32 ChoiceIndex);
@@ -32,11 +41,9 @@ private:
 	void HandleMenuChoiceTwo();
 	void HandleMenuChoiceThree();
 	void HandleMenuChoiceFour();
-	void HandlePointerPressed();
 	void HandleTouchPressed(ETouchIndex::Type FingerIndex, FVector Location);
 	void HandleTouchMoved(ETouchIndex::Type FingerIndex, FVector Location);
 	void HandleTouchReleased(ETouchIndex::Type FingerIndex, FVector Location);
-	bool GetPointerScreenPosition(FVector2D& OutScreenPosition);
 	void UpdateMobileTouchControls(float DeltaTime);
 	void ClearMobileTouch(ETouchIndex::Type FingerIndex);
 

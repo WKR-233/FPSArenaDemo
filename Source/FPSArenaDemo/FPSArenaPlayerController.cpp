@@ -74,11 +74,8 @@ void AFPSArenaPlayerController::SetupInputComponent()
 	BindPausedKey(EKeys::Four, &AFPSArenaPlayerController::HandleMenuChoiceFour);
 	BindPausedKey(EKeys::NumPadFour, &AFPSArenaPlayerController::HandleMenuChoiceFour);
 
-	FInputKeyBinding PointerBinding(EKeys::LeftMouseButton, IE_Pressed);
-	PointerBinding.bExecuteWhenPaused = true;
-	PointerBinding.bConsumeInput = false;
-	PointerBinding.KeyDelegate.GetDelegateForManualSet().BindUObject(this, &AFPSArenaPlayerController::HandlePointerPressed);
-	InputComponent->KeyBindings.Add(PointerBinding);
+	InputComponent->BindKey(EKeys::LeftAlt, IE_Pressed, this, &AFPSArenaPlayerController::ReleasePointer);
+	InputComponent->BindKey(EKeys::LeftAlt, IE_Released, this, &AFPSArenaPlayerController::CapturePointer);
 
 	FInputTouchBinding& TouchBinding = InputComponent->BindTouch(IE_Pressed, this, &AFPSArenaPlayerController::HandleTouchPressed);
 	TouchBinding.bExecuteWhenPaused = true;
@@ -112,17 +109,24 @@ void AFPSArenaPlayerController::ShowStartupMainMenu()
 
 void AFPSArenaPlayerController::SyncMenuWithMatchState()
 {
-	if (bHandledReplicatedMatchStart)
+	const auto* State = GetWorld()->GetGameState<AFPSArenaGameState>();
+	auto* HUD = Cast<AFPSArenaHUD>(GetHUD());
+	if (!State || !HUD || !State->IsMatchStarted()) return;
+	if (ObservedRound && ObservedRound != State->GetRoundId())
 	{
-		return;
+		HUD->ResetFeedback();
+		HideMenus();
+		bHandledVictory = false;
 	}
-
-	const AFPSArenaGameState* ArenaGameState = GetWorld() ? GetWorld()->GetGameState<AFPSArenaGameState>() : nullptr;
-	if (!ArenaGameState || !ArenaGameState->IsMatchStarted())
+	ObservedRound = State->GetRoundId();
+	if (State->IsMatchEnded() && !bHandledVictory)
 	{
-		return;
+		bHandledVictory = true;
+		HUD->ShowVictory();
+		if (GetNetMode() == NM_Standalone) SetPause(false);
+		SetMenuInput(true);
 	}
-
+	if (bHandledReplicatedMatchStart) return;
 	bHandledReplicatedMatchStart = true;
 	if (UFPSArenaGameInstance* ArenaGameInstance = GetGameInstance<UFPSArenaGameInstance>())
 	{
@@ -146,69 +150,76 @@ void AFPSArenaPlayerController::TogglePauseMenu()
 		return;
 	}
 
+	if (ArenaHUD->IsEditingAddress() || ArenaHUD->GetMenuMode() == EFPSArenaMenuMode::Victory) return;
 	if (ArenaHUD->IsMenuVisible())
 	{
+		if (ArenaHUD->IsMainMenuVisible())
+		{
+			const auto* State = GetWorld()->GetGameState<AFPSArenaGameState>();
+			if (!State || !State->IsMatchStarted() || State->IsMatchEnded()) return;
+		}
 		HideMenus();
+		return;
 	}
-	else
-	{
-		ClearMobileTouch(MobileMoveFingerIndex);
-		ClearMobileTouch(MobileLookFingerIndex);
-		ArenaHUD->ShowPauseMenu();
-		SetPause(true);
-		SetIgnoreMoveInput(true);
-		SetIgnoreLookInput(true);
-		bShowMouseCursor = true;
-		bEnableClickEvents = true;
-		bEnableMouseOverEvents = true;
-
-		FInputModeGameAndUI InputMode;
-		InputMode.SetHideCursorDuringCapture(false);
-		SetInputMode(InputMode);
-	}
+	ArenaHUD->ShowPauseMenu();
+	if (GetNetMode() == NM_Standalone) SetPause(true);
+	SetMenuInput(true);
 }
 
 void AFPSArenaPlayerController::ShowMainMenu(bool bPauseGame)
 {
-	ClearMobileTouch(MobileMoveFingerIndex);
-	ClearMobileTouch(MobileLookFingerIndex);
-
-	if (AFPSArenaHUD* ArenaHUD = Cast<AFPSArenaHUD>(GetHUD()))
-	{
-		ArenaHUD->ShowMainMenu();
-	}
-
-	SetPause(bPauseGame);
-	SetIgnoreMoveInput(true);
-	SetIgnoreLookInput(true);
-	bShowMouseCursor = true;
-	bEnableClickEvents = true;
-	bEnableMouseOverEvents = true;
-
-	FInputModeGameAndUI InputMode;
-	InputMode.SetHideCursorDuringCapture(false);
-	SetInputMode(InputMode);
+	if (auto* HUD = Cast<AFPSArenaHUD>(GetHUD())) HUD->ShowMainMenu();
+	if (GetNetMode() == NM_Standalone) SetPause(bPauseGame);
+	SetMenuInput(true);
 }
 
 void AFPSArenaPlayerController::HideMenus()
 {
+	if (auto* HUD = Cast<AFPSArenaHUD>(GetHUD())) HUD->HideMenus();
+	if (GetNetMode() == NM_Standalone) SetPause(false);
+	SetMenuInput(false);
+}
+
+void AFPSArenaPlayerController::SetMenuInput(bool bOpen)
+{
 	ClearMobileTouch(MobileMoveFingerIndex);
 	ClearMobileTouch(MobileLookFingerIndex);
-
-	if (AFPSArenaHUD* ArenaHUD = Cast<AFPSArenaHUD>(GetHUD()))
+	ResetIgnoreMoveInput();
+	ResetIgnoreLookInput();
+	SetIgnoreMoveInput(bOpen);
+	SetIgnoreLookInput(bOpen);
+	bShowMouseCursor = bOpen;
+	if (bOpen)
 	{
-		ArenaHUD->HideMenus();
+		FInputModeGameAndUI Mode;
+		Mode.SetHideCursorDuringCapture(false);
+		SetInputMode(Mode);
 	}
+	else
+	{
+		SetInputMode(FInputModeGameOnly());
+	}
+}
 
-	SetPause(false);
-	SetIgnoreMoveInput(false);
-	SetIgnoreLookInput(false);
-	bShowMouseCursor = false;
-	bEnableClickEvents = false;
-	bEnableMouseOverEvents = false;
+void AFPSArenaPlayerController::ReleasePointer()
+{
+	if (auto* HUD = Cast<AFPSArenaHUD>(GetHUD()); HUD && !HUD->IsMenuVisible())
+	{
+		bShowMouseCursor = true;
+		SetInputMode(FInputModeGameAndUI());
+	}
+}
 
-	FInputModeGameOnly InputMode;
-	SetInputMode(InputMode);
+void AFPSArenaPlayerController::CapturePointer()
+{
+	if (auto* HUD = Cast<AFPSArenaHUD>(GetHUD()); HUD && !HUD->IsMenuVisible())
+		SetMenuInput(false);
+}
+
+void AFPSArenaPlayerController::ServerRestartArenaMatch_Implementation(int32 ExpectedRound)
+{
+	if (auto* Mode = GetWorld()->GetAuthGameMode<AFPSArenaGameMode>())
+		Mode->RestartArenaMatch(ExpectedRound);
 }
 
 void AFPSArenaPlayerController::ServerStartArenaMatch_Implementation()
@@ -226,7 +237,7 @@ void AFPSArenaPlayerController::HandleEscapePressed()
 
 void AFPSArenaPlayerController::HandleMainMenuPressed()
 {
-	ShowMainMenu(true);
+	if (auto* HUD = Cast<AFPSArenaHUD>(GetHUD()); HUD && !HUD->IsEditingAddress()) ShowMainMenu(true);
 }
 
 void AFPSArenaPlayerController::HandleMenuChoiceOne()
@@ -249,49 +260,6 @@ void AFPSArenaPlayerController::HandleMenuChoiceFour()
 	HandleMenuChoice(4);
 }
 
-void AFPSArenaPlayerController::HandlePointerPressed()
-{
-	AFPSArenaHUD* ArenaHUD = Cast<AFPSArenaHUD>(GetHUD());
-	if (!ArenaHUD)
-	{
-		return;
-	}
-
-	FVector2D ScreenPosition;
-	if (!GetPointerScreenPosition(ScreenPosition))
-	{
-		if (!ArenaHUD->IsMenuVisible())
-		{
-			if (AFPSArenaCharacter* ArenaCharacter = Cast<AFPSArenaCharacter>(GetPawn()))
-			{
-				ArenaCharacter->RequestFire();
-			}
-		}
-		return;
-	}
-
-	int32 ChoiceIndex = 0;
-	if (ArenaHUD->TryGetMenuChoiceAtPosition(ScreenPosition, ChoiceIndex))
-	{
-		HandleMenuChoice(ChoiceIndex);
-		return;
-	}
-
-	if (ArenaHUD->IsPauseButtonAtPosition(ScreenPosition))
-	{
-		TogglePauseMenu();
-		return;
-	}
-
-	if (!ArenaHUD->IsMenuVisible())
-	{
-		if (AFPSArenaCharacter* ArenaCharacter = Cast<AFPSArenaCharacter>(GetPawn()))
-		{
-			ArenaCharacter->RequestFire();
-		}
-	}
-}
-
 void AFPSArenaPlayerController::HandleTouchPressed(ETouchIndex::Type FingerIndex, FVector Location)
 {
 	AFPSArenaHUD* ArenaHUD = Cast<AFPSArenaHUD>(GetHUD());
@@ -301,19 +269,6 @@ void AFPSArenaPlayerController::HandleTouchPressed(ETouchIndex::Type FingerIndex
 	}
 
 	const FVector2D ScreenPosition(Location.X, Location.Y);
-	int32 ChoiceIndex = 0;
-	if (ArenaHUD->TryGetMenuChoiceAtPosition(ScreenPosition, ChoiceIndex))
-	{
-		HandleMenuChoice(ChoiceIndex);
-		return;
-	}
-
-	if (ArenaHUD->IsPauseButtonAtPosition(ScreenPosition))
-	{
-		TogglePauseMenu();
-		return;
-	}
-
 	if (!ArenaHUD->IsMenuVisible())
 	{
 		int32 ViewportSizeX = 0;
@@ -373,27 +328,6 @@ void AFPSArenaPlayerController::HandleTouchReleased(ETouchIndex::Type FingerInde
 	ClearMobileTouch(FingerIndex);
 }
 
-bool AFPSArenaPlayerController::GetPointerScreenPosition(FVector2D& OutScreenPosition)
-{
-	float LocationX = 0.0f;
-	float LocationY = 0.0f;
-	bool bPressed = false;
-	GetInputTouchState(ETouchIndex::Touch1, LocationX, LocationY, bPressed);
-	if (bPressed)
-	{
-		OutScreenPosition = FVector2D(LocationX, LocationY);
-		return true;
-	}
-
-	if (GetMousePosition(LocationX, LocationY) && LocationX >= 0.0f && LocationY >= 0.0f)
-	{
-		OutScreenPosition = FVector2D(LocationX, LocationY);
-		return true;
-	}
-
-	return false;
-}
-
 void AFPSArenaPlayerController::UpdateMobileTouchControls(float DeltaTime)
 {
 	if (!bMobileMoveTouchActive)
@@ -446,12 +380,25 @@ void AFPSArenaPlayerController::ClearMobileTouch(ETouchIndex::Type FingerIndex)
 
 void AFPSArenaPlayerController::HandleMenuChoice(int32 ChoiceIndex)
 {
+	if (auto* HUD = Cast<AFPSArenaHUD>(GetHUD()); HUD && !HUD->IsEditingAddress())
+		ActivateMenuChoice(ChoiceIndex);
+}
+
+void AFPSArenaPlayerController::ActivateMenuChoice(int32 ChoiceIndex)
+{
 	AFPSArenaHUD* ArenaHUD = Cast<AFPSArenaHUD>(GetHUD());
 	if (!ArenaHUD || !ArenaHUD->IsMenuVisible())
 	{
 		return;
 	}
 
+	const auto* State = GetWorld()->GetGameState<AFPSArenaGameState>();
+	if (ArenaHUD->GetMenuMode() == EFPSArenaMenuMode::Victory)
+	{
+		if (ChoiceIndex == 1 && State) ServerRestartArenaMatch(State->GetRoundId());
+		if (ChoiceIndex == 2) ShowMainMenu(false);
+		return;
+	}
 	if (ArenaHUD->IsMainMenuVisible())
 	{
 		if (ChoiceIndex == 1)
@@ -460,8 +407,13 @@ void AFPSArenaPlayerController::HandleMenuChoice(int32 ChoiceIndex)
 			{
 				ArenaGameInstance->MarkGameStartedFromMenu();
 			}
-			HideMenus();
-			ServerStartArenaMatch();
+			if (State && State->IsMatchEnded())
+				ServerRestartArenaMatch(State->GetRoundId());
+			else
+			{
+				HideMenus();
+				ServerStartArenaMatch();
+			}
 		}
 		else if (ChoiceIndex == 2)
 		{
@@ -474,7 +426,7 @@ void AFPSArenaPlayerController::HandleMenuChoice(int32 ChoiceIndex)
 		{
 			if (UFPSArenaGameInstance* ArenaGameInstance = GetGameInstance<UFPSArenaGameInstance>())
 			{
-				ArenaGameInstance->JoinByIp(TEXT("127.0.0.1"));
+				ArenaGameInstance->JoinByIp(ArenaHUD->GetJoinAddress());
 			}
 		}
 		else if (ChoiceIndex == 4)

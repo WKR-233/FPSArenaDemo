@@ -22,6 +22,13 @@ void AFPSArenaPlayerState::AddKill(int32 ScoreAward)
 	SetScore(GetScore() + ScoreAward);
 }
 
+void AFPSArenaPlayerState::ResetArenaStats()
+{
+	KillCount = DeathCount = 0;
+	SetScore(0.f);
+	ForceNetUpdate();
+}
+
 void AFPSArenaPlayerState::AddDeath()
 {
 	++DeathCount;

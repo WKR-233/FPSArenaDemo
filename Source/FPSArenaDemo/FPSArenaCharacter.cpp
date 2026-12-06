@@ -2,7 +2,8 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "DrawDebugHelpers.h"
+#include "ArenaShotEffect.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "EnemyCharacter.h"
 #include "Engine/StaticMesh.h"
 #include "FPSArenaGameMode.h"
@@ -10,14 +11,12 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
-#include "Materials/MaterialInstanceDynamic.h"
-#include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 
 AFPSArenaCharacter::AFPSArenaCharacter()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
 	bReplicates = true;
 
 	FirstPersonCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FirstPersonCamera"));
@@ -25,90 +24,27 @@ AFPSArenaCharacter::AFPSArenaCharacter()
 	FirstPersonCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 64.0f));
 	FirstPersonCamera->bUsePawnControlRotation = true;
 
-	ThirdPersonBodyMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ThirdPersonBodyMesh"));
-	ThirdPersonBodyMesh->SetupAttachment(GetRootComponent());
-	ThirdPersonBodyMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 0.0f));
-	ThirdPersonBodyMesh->SetRelativeScale3D(FVector(0.46f, 0.34f, 1.08f));
-	ThirdPersonBodyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	ThirdPersonBodyMesh->SetOwnerNoSee(true);
+	Visual.Configure(GetMesh(), GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight(), true);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Rifle(TEXT("/Game/Art/Weapons/SM_blaster_p"));
+	ViewWeapon = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ViewWeapon"));
+	ViewWeapon->SetupAttachment(FirstPersonCamera);
+	ViewWeapon->SetStaticMesh(Rifle.Object);
+	ViewWeapon->SetOnlyOwnerSee(true);
+	ViewWeapon->SetCastShadow(false);
+	ViewWeapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ViewWeapon->SetCanEverAffectNavigation(false);
+	ViewWeapon->SetRelativeScale3D(FVector(0.56f));
+	ViewWeapon->SetRelativeLocation(FVector(39, 16, -13));
+	ViewWeapon->SetRelativeRotation(FRotator(0, 90, 0));
 
-	ThirdPersonHeadMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ThirdPersonHeadMesh"));
-	ThirdPersonHeadMesh->SetupAttachment(GetRootComponent());
-	ThirdPersonHeadMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 82.0f));
-	ThirdPersonHeadMesh->SetRelativeScale3D(FVector(0.34f, 0.34f, 0.34f));
-	ThirdPersonHeadMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	ThirdPersonHeadMesh->SetOwnerNoSee(true);
-
-	ThirdPersonLeftArmMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ThirdPersonLeftArmMesh"));
-	ThirdPersonLeftArmMesh->SetupAttachment(GetRootComponent());
-	ThirdPersonLeftArmMesh->SetRelativeLocation(FVector(2.0f, -37.0f, 19.0f));
-	ThirdPersonLeftArmMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, -8.0f));
-	ThirdPersonLeftArmMesh->SetRelativeScale3D(FVector(0.14f, 0.14f, 0.72f));
-	ThirdPersonLeftArmMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	ThirdPersonLeftArmMesh->SetOwnerNoSee(true);
-
-	ThirdPersonRightArmMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ThirdPersonRightArmMesh"));
-	ThirdPersonRightArmMesh->SetupAttachment(GetRootComponent());
-	ThirdPersonRightArmMesh->SetRelativeLocation(FVector(2.0f, 37.0f, 19.0f));
-	ThirdPersonRightArmMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, 8.0f));
-	ThirdPersonRightArmMesh->SetRelativeScale3D(FVector(0.14f, 0.14f, 0.72f));
-	ThirdPersonRightArmMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	ThirdPersonRightArmMesh->SetOwnerNoSee(true);
-
-	ThirdPersonLeftLegMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ThirdPersonLeftLegMesh"));
-	ThirdPersonLeftLegMesh->SetupAttachment(GetRootComponent());
-	ThirdPersonLeftLegMesh->SetRelativeLocation(FVector(0.0f, -15.0f, -62.0f));
-	ThirdPersonLeftLegMesh->SetRelativeScale3D(FVector(0.16f, 0.16f, 0.72f));
-	ThirdPersonLeftLegMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	ThirdPersonLeftLegMesh->SetOwnerNoSee(true);
-
-	ThirdPersonRightLegMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ThirdPersonRightLegMesh"));
-	ThirdPersonRightLegMesh->SetupAttachment(GetRootComponent());
-	ThirdPersonRightLegMesh->SetRelativeLocation(FVector(0.0f, 15.0f, -62.0f));
-	ThirdPersonRightLegMesh->SetRelativeScale3D(FVector(0.16f, 0.16f, 0.72f));
-	ThirdPersonRightLegMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	ThirdPersonRightLegMesh->SetOwnerNoSee(true);
-
-	ThirdPersonWeaponMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ThirdPersonWeaponMesh"));
-	ThirdPersonWeaponMesh->SetupAttachment(GetRootComponent());
-	ThirdPersonWeaponMesh->SetRelativeLocation(FVector(45.0f, 22.0f, 24.0f));
-	ThirdPersonWeaponMesh->SetRelativeScale3D(FVector(0.78f, 0.12f, 0.12f));
-	ThirdPersonWeaponMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	ThirdPersonWeaponMesh->SetOwnerNoSee(true);
-
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BasicMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-	if (CylinderMesh.Succeeded())
-	{
-		ThirdPersonBodyMesh->SetStaticMesh(CylinderMesh.Object);
-	}
-
-	if (SphereMesh.Succeeded())
-	{
-		ThirdPersonHeadMesh->SetStaticMesh(SphereMesh.Object);
-	}
-
-	if (CubeMesh.Succeeded())
-	{
-		ThirdPersonLeftArmMesh->SetStaticMesh(CubeMesh.Object);
-		ThirdPersonRightArmMesh->SetStaticMesh(CubeMesh.Object);
-		ThirdPersonLeftLegMesh->SetStaticMesh(CubeMesh.Object);
-		ThirdPersonRightLegMesh->SetStaticMesh(CubeMesh.Object);
-		ThirdPersonWeaponMesh->SetStaticMesh(CubeMesh.Object);
-	}
-
-	if (BasicMaterial.Succeeded())
-	{
-		ThirdPersonBodyMesh->SetMaterial(0, BasicMaterial.Object);
-		ThirdPersonHeadMesh->SetMaterial(0, BasicMaterial.Object);
-		ThirdPersonLeftArmMesh->SetMaterial(0, BasicMaterial.Object);
-		ThirdPersonRightArmMesh->SetMaterial(0, BasicMaterial.Object);
-		ThirdPersonLeftLegMesh->SetMaterial(0, BasicMaterial.Object);
-		ThirdPersonRightLegMesh->SetMaterial(0, BasicMaterial.Object);
-		ThirdPersonWeaponMesh->SetMaterial(0, BasicMaterial.Object);
-	}
+	WorldWeapon = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WorldWeapon"));
+	WorldWeapon->SetupAttachment(GetMesh(), TEXT("Palm2_R"));
+	WorldWeapon->SetStaticMesh(Rifle.Object);
+	WorldWeapon->SetOwnerNoSee(true);
+	WorldWeapon->SetAbsolute(false, true, true);
+	WorldWeapon->SetWorldScale3D(FVector(0.8f));
+	WorldWeapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	WorldWeapon->SetCanEverAffectNavigation(false);
 
 	GetCharacterMovement()->MaxWalkSpeed = 650.0f;
 
@@ -119,28 +55,35 @@ AFPSArenaCharacter::AFPSArenaCharacter()
 	FireCooldown = 0.18f;
 	HitSweepRadius = 35.0f;
 	LastFireTime = -FireCooldown;
-	PlayerModelMaterial = nullptr;
 }
 
 void AFPSArenaCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
-	PlayerModelMaterial = ThirdPersonBodyMesh ? ThirdPersonBodyMesh->CreateAndSetMaterialInstanceDynamic(0) : nullptr;
-	if (PlayerModelMaterial)
-	{
-		ThirdPersonHeadMesh->SetMaterial(0, PlayerModelMaterial);
-		ThirdPersonLeftArmMesh->SetMaterial(0, PlayerModelMaterial);
-		ThirdPersonRightArmMesh->SetMaterial(0, PlayerModelMaterial);
-		ThirdPersonLeftLegMesh->SetMaterial(0, PlayerModelMaterial);
-		ThirdPersonRightLegMesh->SetMaterial(0, PlayerModelMaterial);
-		ThirdPersonWeaponMesh->SetMaterial(0, PlayerModelMaterial);
-		ApplyPlayerModelColor(FLinearColor(0.05f, 0.9f, 0.72f, 1.0f));
-	}
+	Visual.Update(GetMesh(), IsAlive(), false, GetWorld()->GetTimeSeconds());
 
 	if (HasAuthority())
 	{
 		RestoreHealth();
+	}
+}
+
+void AFPSArenaCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	const float Speed = GetVelocity().Size2D();
+	Visual.Update(GetMesh(), IsAlive(), Speed > 10.f, GetWorld()->GetTimeSeconds());
+	const FRotator Aim = GetBaseAimRotation();
+	WorldWeapon->SetWorldRotation(Aim.Quaternion() * FRotator(0,90,0).Quaternion());
+	if (IsLocallyControlled())
+	{
+		const float Stride = FMath::Clamp(Speed / 650.f, 0.f, 1.f);
+		BobPhase = FMath::Fmod(BobPhase + DeltaSeconds * 11.f * Stride, 2.f * PI);
+		Recoil = FMath::FInterpTo(Recoil, 0.f, DeltaSeconds, 15.f);
+		ViewWeapon->SetRelativeLocation(FVector(39.f - 4.f * Recoil, 16.f + Stride * FMath::Sin(BobPhase),
+			-13.f + 0.72f * Stride * FMath::Cos(2.f * BobPhase)));
+		ViewWeapon->SetRelativeRotation(FRotator(3.5f * Recoil, 0, 0).Quaternion() * FRotator(0,90,0).Quaternion());
 	}
 }
 
@@ -241,6 +184,15 @@ void AFPSArenaCharacter::StartFire()
 	{
 		LastFireTime = Now;
 	}
+	if (auto* PC = Cast<APlayerController>(GetController()))
+	{
+		if (auto* HUD = Cast<AFPSArenaHUD>(PC->GetHUD()))
+		{
+			if (HUD->IsMenuVisible()) return;
+			HUD->NotifyFired();
+		}
+	}
+	Recoil = 1.f;
 	ServerFire();
 }
 
@@ -290,7 +242,7 @@ void AFPSArenaCharacter::ServerFire_Implementation()
 		}
 	}
 
-	MulticastFireEffects(TraceStart, ImpactPoint);
+	MulticastFireEffects(TraceStart, ImpactPoint, Hit.bBlockingHit, Hit.ImpactNormal);
 }
 
 void AFPSArenaCharacter::ClientHitConfirmed_Implementation()
@@ -326,26 +278,25 @@ void AFPSArenaCharacter::ClientDamaged_Implementation()
 	}
 }
 
-void AFPSArenaCharacter::MulticastFireEffects_Implementation(FVector_NetQuantize TraceStart, FVector_NetQuantize TraceEnd)
+void AFPSArenaCharacter::MulticastFireEffects_Implementation(FVector_NetQuantize TraceStart, FVector_NetQuantize TraceEnd,
+	bool bImpact, FVector_NetQuantizeNormal Normal)
 {
 	BP_OnFire(TraceStart, TraceEnd);
-#if ENABLE_DRAW_DEBUG
-	DrawDebugLine(GetWorld(), TraceStart, TraceEnd, FColor::Yellow, false, 0.06f, 0, 1.5f);
-#endif
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	const UStaticMeshComponent* Weapon = IsLocallyControlled() ? ViewWeapon : WorldWeapon;
+	const FVector Muzzle = Weapon->GetComponentTransform().TransformPosition(FVector(0, -42, 5));
+	if (AArenaShotEffect* Effect = GetWorld()->SpawnActor<AArenaShotEffect>(Muzzle, FRotator::ZeroRotator))
+	{
+		Effect->ShowShot(Muzzle, TraceEnd, bImpact, Normal);
+	}
 }
 
 void AFPSArenaCharacter::OnRep_Health()
 {
 	BP_OnHealthChanged(Health);
-}
-
-void AFPSArenaCharacter::ApplyPlayerModelColor(const FLinearColor& Color)
-{
-	if (PlayerModelMaterial)
-	{
-		PlayerModelMaterial->SetVectorParameterValue(TEXT("Color"), Color);
-		PlayerModelMaterial->SetVectorParameterValue(TEXT("BaseColor"), Color);
-	}
 }
 
 void AFPSArenaCharacter::Die(AController* KillerController)

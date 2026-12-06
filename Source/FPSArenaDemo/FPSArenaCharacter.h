@@ -1,11 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ArenaRobotVisual.h"
 #include "GameFramework/Character.h"
 #include "FPSArenaCharacter.generated.h"
 
 class UCameraComponent;
-class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
 
 UCLASS()
@@ -16,6 +16,7 @@ class FPSARENADEMO_API AFPSArenaCharacter : public ACharacter
 public:
 	AFPSArenaCharacter();
 
+	virtual void Tick(float DeltaSeconds) override;
 	virtual void BeginPlay() override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
@@ -53,7 +54,7 @@ protected:
 	void ServerFire();
 
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastFireEffects(FVector_NetQuantize TraceStart, FVector_NetQuantize TraceEnd);
+	void MulticastFireEffects(FVector_NetQuantize TraceStart, FVector_NetQuantize TraceEnd, bool bImpact, FVector_NetQuantizeNormal Normal);
 
 	UFUNCTION(Client, Unreliable)
 	void ClientHitConfirmed();
@@ -68,35 +69,17 @@ protected:
 	void BP_OnFire(FVector TraceStart, FVector TraceEnd);
 
 	void Die(AController* KillerController);
-	void ApplyPlayerModelColor(const FLinearColor& Color);
+
 
 private:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "FPS Arena|Camera", meta = (AllowPrivateAccess = "true"))
 	UCameraComponent* FirstPersonCamera;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "FPS Arena|Player Model", meta = (AllowPrivateAccess = "true"))
-	UStaticMeshComponent* ThirdPersonBodyMesh;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "FPS Arena|Player Model", meta = (AllowPrivateAccess = "true"))
-	UStaticMeshComponent* ThirdPersonHeadMesh;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "FPS Arena|Player Model", meta = (AllowPrivateAccess = "true"))
-	UStaticMeshComponent* ThirdPersonLeftArmMesh;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "FPS Arena|Player Model", meta = (AllowPrivateAccess = "true"))
-	UStaticMeshComponent* ThirdPersonRightArmMesh;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "FPS Arena|Player Model", meta = (AllowPrivateAccess = "true"))
-	UStaticMeshComponent* ThirdPersonLeftLegMesh;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "FPS Arena|Player Model", meta = (AllowPrivateAccess = "true"))
-	UStaticMeshComponent* ThirdPersonRightLegMesh;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "FPS Arena|Player Model", meta = (AllowPrivateAccess = "true"))
-	UStaticMeshComponent* ThirdPersonWeaponMesh;
-
-	UPROPERTY()
-	UMaterialInstanceDynamic* PlayerModelMaterial;
+	UPROPERTY() FArenaRobotVisual Visual;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> ViewWeapon;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> WorldWeapon;
+	float Recoil = 0.f;
+	float BobPhase = 0.f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "FPS Arena|Weapon", meta = (AllowPrivateAccess = "true"))
 	float WeaponDamage;

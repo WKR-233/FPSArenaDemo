@@ -2,7 +2,7 @@
 #include "EnemyAIController.h"
 #include "FPSArenaGameMode.h"
 #include "Components/CapsuleComponent.h"
-#include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -26,83 +26,16 @@ AEnemyCharacter::AEnemyCharacter()
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 
-	DebugBodyMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DebugBodyMesh"));
-	DebugBodyMesh->SetupAttachment(GetRootComponent());
-	DebugBodyMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 5.0f));
-	DebugBodyMesh->SetRelativeScale3D(FVector(0.62f, 0.42f, 1.25f));
-	DebugBodyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	if (CylinderMesh.Succeeded())
-	{
-		DebugBodyMesh->SetStaticMesh(CylinderMesh.Object);
-	}
-
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BasicMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-
-	HeadMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeadMesh"));
-	HeadMesh->SetupAttachment(GetRootComponent());
-	HeadMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 92.0f));
-	HeadMesh->SetRelativeScale3D(FVector(0.42f, 0.42f, 0.42f));
-	HeadMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-
-	LeftArmMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LeftArmMesh"));
-	LeftArmMesh->SetupAttachment(GetRootComponent());
-	LeftArmMesh->SetRelativeLocation(FVector(0.0f, -52.0f, 28.0f));
-	LeftArmMesh->SetRelativeScale3D(FVector(0.18f, 0.18f, 0.86f));
-	LeftArmMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, -10.0f));
-	LeftArmMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-
-	RightArmMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RightArmMesh"));
-	RightArmMesh->SetupAttachment(GetRootComponent());
-	RightArmMesh->SetRelativeLocation(FVector(0.0f, 52.0f, 28.0f));
-	RightArmMesh->SetRelativeScale3D(FVector(0.18f, 0.18f, 0.86f));
-	RightArmMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, 10.0f));
-	RightArmMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-
-	LeftLegMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LeftLegMesh"));
-	LeftLegMesh->SetupAttachment(GetRootComponent());
-	LeftLegMesh->SetRelativeLocation(FVector(0.0f, -18.0f, -70.0f));
-	LeftLegMesh->SetRelativeScale3D(FVector(0.2f, 0.2f, 0.8f));
-	LeftLegMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-
-	RightLegMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RightLegMesh"));
-	RightLegMesh->SetupAttachment(GetRootComponent());
-	RightLegMesh->SetRelativeLocation(FVector(0.0f, 18.0f, -70.0f));
-	RightLegMesh->SetRelativeScale3D(FVector(0.2f, 0.2f, 0.8f));
-	RightLegMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-
-	if (SphereMesh.Succeeded())
-	{
-		HeadMesh->SetStaticMesh(SphereMesh.Object);
-	}
-
-	if (CubeMesh.Succeeded())
-	{
-		LeftArmMesh->SetStaticMesh(CubeMesh.Object);
-		RightArmMesh->SetStaticMesh(CubeMesh.Object);
-		LeftLegMesh->SetStaticMesh(CubeMesh.Object);
-		RightLegMesh->SetStaticMesh(CubeMesh.Object);
-	}
-
-	if (BasicMaterial.Succeeded())
-	{
-		DebugBodyMesh->SetMaterial(0, BasicMaterial.Object);
-		HeadMesh->SetMaterial(0, BasicMaterial.Object);
-		LeftArmMesh->SetMaterial(0, BasicMaterial.Object);
-		RightArmMesh->SetMaterial(0, BasicMaterial.Object);
-		LeftLegMesh->SetMaterial(0, BasicMaterial.Object);
-		RightLegMesh->SetMaterial(0, BasicMaterial.Object);
-	}
+	Visual.Configure(GetMesh(), GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight(), false);
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Flash(TEXT("/Game/Art/Materials/MI_HitFlash"));
+	FlashMaterial = Flash.Object;
 
 	HealthText = CreateDefaultSubobject<UTextRenderComponent>(TEXT("HealthText"));
 	HealthText->SetupAttachment(GetRootComponent());
-	HealthText->SetRelativeLocation(FVector(0.0f, 0.0f, 135.0f));
+	HealthText->SetRelativeLocation(FVector(0.0f, 0.0f, 120.0f));
 	HealthText->SetHorizontalAlignment(EHTA_Center);
 	HealthText->SetVerticalAlignment(EVRTA_TextCenter);
-	HealthText->SetWorldSize(34.0f);
+	HealthText->SetWorldSize(16.0f);
 	HealthText->SetTextRenderColor(FColor::Green);
 	HealthText->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	HealthText->SetHiddenInGame(true);
@@ -126,23 +59,14 @@ AEnemyCharacter::AEnemyCharacter()
 void AEnemyCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-	Health = MaxHealth;
-	EnemyMaterial = DebugBodyMesh ? DebugBodyMesh->CreateAndSetMaterialInstanceDynamic(0) : nullptr;
-	if (EnemyMaterial)
-	{
-		HeadMesh->SetMaterial(0, EnemyMaterial);
-		LeftArmMesh->SetMaterial(0, EnemyMaterial);
-		RightArmMesh->SetMaterial(0, EnemyMaterial);
-		LeftLegMesh->SetMaterial(0, EnemyMaterial);
-		RightLegMesh->SetMaterial(0, EnemyMaterial);
-		ApplyMeshColor(FLinearColor(0.16f, 0.42f, 0.9f, 1.0f));
-	}
+	Visual.Update(GetMesh(), IsAlive(), false, GetWorld()->GetTimeSeconds());
 	UpdateHealthText();
 }
 
 void AEnemyCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	Visual.Update(GetMesh(), IsAlive(), GetVelocity().SizeSquared2D() > 100.f, GetWorld()->GetTimeSeconds());
 	FaceHealthTextToLocalCamera();
 	UpdateHitFlash();
 }
@@ -164,7 +88,6 @@ float AEnemyCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Damage
 
 	const float AppliedDamage = FMath::Min(Health, DamageAmount);
 	Health -= AppliedDamage;
-	StartHitFlash();
 	OnRep_Health();
 
 	if (Health <= 0.0f)
@@ -191,8 +114,14 @@ bool AEnemyCharacter::TryAttack(AActor* TargetActor)
 
 	LastAttackTime = Now;
 	UGameplayStatics::ApplyDamage(TargetActor, AttackDamage, GetController(), this, nullptr);
+	MulticastStrike();
 	BP_OnAttack(TargetActor);
 	return true;
+}
+
+void AEnemyCharacter::MulticastStrike_Implementation()
+{
+	Visual.Attack(GetWorld()->GetTimeSeconds());
 }
 
 void AEnemyCharacter::SetCurrentTactic(EEnemyTacticAction NewTactic)
@@ -227,7 +156,7 @@ void AEnemyCharacter::UpdateHealthText()
 
 	const int32 RoundedHealth = FMath::CeilToInt(FMath::Max(Health, 0.0f));
 	const int32 RoundedMaxHealth = FMath::CeilToInt(MaxHealth);
-	HealthText->SetText(FText::FromString(FString::Printf(TEXT("%s\n%d/%d"), *GetTacticLabel(), RoundedHealth, RoundedMaxHealth)));
+	HealthText->SetText(FText::FromString(FString::Printf(TEXT("%s  %d/%d"), *GetTacticLabel(), RoundedHealth, RoundedMaxHealth)));
 
 	const float HealthRatio = GetHealthRatio();
 	if (HealthRatio > 0.6f)
@@ -262,12 +191,22 @@ FString AEnemyCharacter::GetTacticLabel() const
 	}
 }
 
+FText AEnemyCharacter::GetHealthCaption() const
+{
+	return HealthText->Text;
+}
+
+FVector AEnemyCharacter::GetHealthCaptionLocation() const
+{
+	return HealthText->GetComponentLocation();
+}
+
 void AEnemyCharacter::StartHitFlash()
 {
 	if (GetWorld())
 	{
 		LastHitFlashTime = GetWorld()->GetTimeSeconds();
-		ApplyMeshColor(FLinearColor(1.0f, 0.05f, 0.03f, 1.0f));
+		GetMesh()->SetOverlayMaterial(FlashMaterial);
 	}
 }
 
@@ -279,19 +218,10 @@ void AEnemyCharacter::UpdateHitFlash()
 	}
 
 	const float HitAge = GetWorld()->GetTimeSeconds() - LastHitFlashTime;
-	if (HitAge > HitFlashDuration && HitAge < HitFlashDuration + 0.1f)
+	if (LastHitFlashTime >= 0.f && HitAge >= HitFlashDuration)
 	{
-		ApplyMeshColor(FLinearColor(0.16f, 0.42f, 0.9f, 1.0f));
+		GetMesh()->SetOverlayMaterial(nullptr);
 		LastHitFlashTime = -100.0f;
-	}
-}
-
-void AEnemyCharacter::ApplyMeshColor(const FLinearColor& Color)
-{
-	if (EnemyMaterial)
-	{
-		EnemyMaterial->SetVectorParameterValue(TEXT("Color"), Color);
-		EnemyMaterial->SetVectorParameterValue(TEXT("BaseColor"), Color);
 	}
 }
 

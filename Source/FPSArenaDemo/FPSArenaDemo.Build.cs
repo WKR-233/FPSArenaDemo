@@ -14,7 +14,13 @@ public class FPSArenaDemo : ModuleRules
 			"InputCore",
 			"AIModule",
 			"NavigationSystem",
-			"UMG"
+			"UMG",
+			"Slate",
+			"SlateCore"
 		});
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.Add("UnrealEd");
+		}
 	}
 }

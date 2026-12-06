@@ -16,6 +16,7 @@ public:
 
 	void AddKill(int32 ScoreAward);
 	void AddDeath();
+	void ResetArenaStats();
 
 	UFUNCTION(BlueprintPure, Category = "FPS Arena|Score")
 	int32 GetKillCount() const { return KillCount; }

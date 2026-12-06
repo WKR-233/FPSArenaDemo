@@ -19,6 +19,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "FPS Arena|Match")
 	void StartArenaMatch();
+	void RestartArenaMatch(int32 ExpectedRound);
 
 	void HandleEnemyKilled(AEnemyCharacter* Enemy, AController* KillerController);
 	void HandlePlayerKilled(AController* VictimController, AController* KillerController);
@@ -64,5 +65,6 @@ private:
 	UPROPERTY()
 	TObjectPtr<AEnemySquadManager> SquadManager;
 
+	FTimerHandle WaveTimer;
 	int32 CurrentWaveNumber;
 };

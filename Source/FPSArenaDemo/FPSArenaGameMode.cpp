@@ -1,4 +1,6 @@
 #include "FPSArenaGameMode.h"
+#include "ArenaNavigation.h"
+#include "EngineUtils.h"
 #include "EnemyCharacter.h"
 #include "EnemySquadManager.h"
 #include "FPSArenaCharacter.h"
@@ -8,6 +10,7 @@
 #include "FPSArenaPlayerController.h"
 #include "FPSArenaPlayerState.h"
 #include "RuntimeArenaFloor.h"
+#include "Components/BoxComponent.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
@@ -58,7 +61,7 @@ void AFPSArenaGameMode::BeginPlay()
 
 void AFPSArenaGameMode::StartArenaMatch()
 {
-	if (CurrentWaveNumber > 0)
+	if (CurrentWaveNumber > 0 || GetWorldTimerManager().IsTimerActive(WaveTimer))
 	{
 		return;
 	}
@@ -68,8 +71,41 @@ void AFPSArenaGameMode::StartArenaMatch()
 		ArenaGameState->SetMatchStarted();
 	}
 
-	FTimerHandle InitialSpawnTimerHandle;
-	GetWorldTimerManager().SetTimer(InitialSpawnTimerHandle, this, &AFPSArenaGameMode::SpawnInitialEnemies, 0.8f, false);
+	GetWorldTimerManager().SetTimer(WaveTimer, this, &AFPSArenaGameMode::SpawnInitialEnemies, 0.8f, false);
+}
+
+void AFPSArenaGameMode::RestartArenaMatch(int32 ExpectedRound)
+{
+	auto* State = GetGameState<AFPSArenaGameState>();
+	if (!State || !State->IsMatchEnded() || State->GetRoundId() != ExpectedRound)
+	{
+		return;
+	}
+
+	// All outstanding callbacks owned by this mode are spawn/wave timers.
+	GetWorldTimerManager().ClearAllTimersForObject(this);
+	for (TActorIterator<AEnemyCharacter> Enemy(GetWorld()); Enemy; ++Enemy)
+	{
+		Enemy->Destroy();
+	}
+	for (TActorIterator<AFPSArenaCharacter> Pawn(GetWorld()); Pawn; ++Pawn)
+	{
+		Pawn->Destroy();
+	}
+	for (APlayerState* Player : State->PlayerArray)
+	{
+		if (auto* ArenaPlayer = Cast<AFPSArenaPlayerState>(Player))
+		{
+			ArenaPlayer->ResetArenaStats();
+		}
+	}
+	State->ResetRound();
+	CurrentWaveNumber = 0;
+	for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		RestartPlayer(It->Get());
+	}
+	StartNextWave();
 }
 
 void AFPSArenaGameMode::HandleEnemyKilled(AEnemyCharacter* Enemy, AController* KillerController)
@@ -106,8 +142,7 @@ void AFPSArenaGameMode::HandleEnemyKilled(AEnemyCharacter* Enemy, AController* K
 
 	if (CountAliveEnemies(Enemy) <= 0)
 	{
-		FTimerHandle NextWaveTimerHandle;
-		GetWorldTimerManager().SetTimer(NextWaveTimerHandle, this, &AFPSArenaGameMode::StartNextWave, EnemySpawnDelay, false);
+		GetWorldTimerManager().SetTimer(WaveTimer, this, &AFPSArenaGameMode::StartNextWave, EnemySpawnDelay, false);
 	}
 }
 
@@ -195,20 +230,41 @@ void AFPSArenaGameMode::BuildRuntimeArena()
 		return;
 	}
 
-	FActorSpawnParameters SpawnParams;
-	SpawnParams.Name = TEXT("RuntimeArenaFloor");
-	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-
-	GetWorld()->SpawnActor<ARuntimeArenaFloor>(ARuntimeArenaFloor::StaticClass(), FVector(0.0f, 0.0f, -20.0f), FRotator::ZeroRotator, SpawnParams);
+	TArray<AActor*> Floors;
+	UGameplayStatics::GetAllActorsWithTag(GetWorld(), TEXT("ArenaFloor"), Floors);
+	AActor* ExistingBounds = UGameplayStatics::GetActorOfClass(GetWorld(), ANavMeshBoundsVolume::StaticClass());
+	if (Floors.IsEmpty() && !ExistingBounds)
+	{
+		GetWorld()->SpawnActor<ARuntimeArenaFloor>(FVector(0, 0, -30), FRotator::ZeroRotator);
+	}
+	if (ExistingBounds)
+	{
+		// PIE initializes the navigation system after the game mode begins play.
+		GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			ArenaNavigation::RefreshAuthoredGeometry(GetWorld());
+		}));
+		return;
+	}
 
 	ANavMeshBoundsVolume* NavVolume = GetWorld()->SpawnActor<ANavMeshBoundsVolume>(ANavMeshBoundsVolume::StaticClass(), FVector(0.0f, 0.0f, 220.0f), FRotator::ZeroRotator);
 	if (NavVolume)
 	{
-		NavVolume->SetActorScale3D(FVector(60.0f, 60.0f, 6.0f));
+		// A volume spawned at runtime has no editor brush. Supply real bounds to Recast.
+		UBoxComponent* Bounds = NewObject<UBoxComponent>(NavVolume);
+		Bounds->SetupAttachment(NavVolume->GetRootComponent());
+		Bounds->SetBoxExtent(FVector(3000, 3000, 500));
+		Bounds->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Bounds->SetCanEverAffectNavigation(false);
+		Bounds->RegisterComponent();
 	}
 
 	if (UNavigationSystemV1* NavSystem = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))
 	{
+		if (NavVolume)
+		{
+			NavSystem->OnNavigationBoundsUpdated(NavVolume);
+		}
 		NavSystem->Build();
 	}
 }
@@ -233,7 +289,7 @@ int32 AFPSArenaGameMode::CountAliveEnemies(AEnemyCharacter* ExcludedEnemy) const
 
 void AFPSArenaGameMode::RespawnController(AController* Controller)
 {
-	if (Controller)
+	if (IsValid(Controller) && !Controller->GetPawn())
 	{
 		RestartPlayer(Controller);
 	}
