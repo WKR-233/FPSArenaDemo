@@ -5,7 +5,7 @@
 #include "EnemyCharacter.h"
 #include "FPSArenaGameState.h"
 #include "FPSArenaPlayerState.h"
-#include "Blueprint/WidgetLayoutLibrary.h"
+#include "Blueprint/SlateBlueprintLibrary.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "EngineUtils.h"
 #include "Framework/Application/SlateApplication.h"
@@ -244,14 +244,16 @@ void SArenaScreen::PaintCombat(const FGeometry& G,FSlateWindowElementList& Out,i
 	if (Ratio<=.35f) P.Text(TEXT("LOW HEALTH"),{BarX+176,Bottom-34},Font(9,TEXT("Bold"),75),Red,1,true);
 	P.Bar({BarX,Bottom-12},{176,5},Ratio,HealthTrail.Value,Life);
 
-	const auto PlayerGeometry=UWidgetLayoutLibrary::GetPlayerScreenWidgetGeometry(PC);
 	TArray<FBox2D,TInlineAllocator<8>> Labels;
 	for (const auto& Entry:EnemyTrails)
 	{
 		auto* Enemy=Entry.Key.Get();
+		FVector2D ViewportPixel;
+		if (!Enemy || !PC->ProjectWorldLocationToScreen(Enemy->GetHealthCaptionLocation(), ViewportPixel, false)) continue;
+		// ScreenToWidgetLocal uses the viewport's desktop-space tick geometry.
+		// Match that space so moving the window cannot offset the marker.
 		FVector2D Point;
-		if (!Enemy || !UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC,Enemy->GetHealthCaptionLocation(),Point,true)) continue;
-		Point=G.AbsoluteToLocal(PlayerGeometry.LocalToAbsolute(Point));
+		USlateBlueprintLibrary::ScreenToWidgetLocal(PC, GetTickSpaceGeometry(), ViewportPixel, Point);
 		if (Point.X<0 || Point.X>Size.X || Point.Y<0 || Point.Y>Size.Y) continue;
 		FBox2D Label(Point-FVector2D(48,18),Point+FVector2D(48,4));
 		while (Labels.ContainsByPredicate([&](const FBox2D& Other){return Other.Intersect(Label);}))
