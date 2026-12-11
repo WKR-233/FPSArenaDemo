@@ -36,8 +36,8 @@
 
 当前网盘分享：
 
-- 链接：https://pan.quark.cn/s/711aa5d5a765?pwd=F1rn
-- 提取码：`F1rn`
+- [最新演示视频（夸克网盘）](https://pan.quark.cn/s/010fb8f04d07?pwd=AWuY)，提取码 `AWuY`
+- [Android APK（夸克网盘）](https://pan.quark.cn/s/711aa5d5a765?pwd=F1rn)，提取码 `F1rn`
 
 ## 最终提交建议
 
